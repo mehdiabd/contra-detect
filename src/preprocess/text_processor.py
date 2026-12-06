@@ -7,7 +7,7 @@ def nli_text(text: str) -> str:
 
 
 class TextProcessor:
-    """Persian text cleaning for TF-IDF pairing and lighter cleaning for ParsBERT."""
+    """Clean social posts and normalize Persian characters and digits."""
 
     url_re = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
     mention_re = re.compile(r"@\w+")

@@ -146,16 +146,22 @@ def score(cases: list[dict], predictions: list[dict], labels: dict) -> dict:
         result = predicted[case["case_id"]]
         decision = result["contradiction"]
         evidence = result["contradictory-posts"]
-        if any(r["analysis_status"] != "completed" or r["post_count"] != len(case["review_posts"])
+        if any(r["analysis_status"] not in {"completed", "insufficient_data"}
+               or r["post_count"] != len(case["review_posts"])
                for r in (decision, evidence)):
             raise ValueError("A frozen case has incomplete model predictions.")
         hits = {pair_key(h["post_a"], h["post_b"]) for h in evidence["contradictory_posts"]}
         posts = case["review_posts"]
         key = pair_key(posts[row["a"]], posts[row["b"]])
         candidates = CandidateBuilder().build([Post.from_dict(p) for p in posts])
-        selected = {frozenset(((str(p.post_id_a), p.text_a), (str(p.post_id_b), p.text_b))) for p in candidates}
+        available = {frozenset(((str(p.post_id_a), p.text_a), (str(p.post_id_b), p.text_b))) for p in candidates}
+        candidate_selected = None
+        if key in hits or (key in available and evidence.get("pair_count") == len(candidates)):
+            candidate_selected = True
+        elif key not in available or evidence["analysis_status"] == "insufficient_data":
+            candidate_selected = False
         pair_results.append({**row, "truth": label == "contradiction", "prediction": key in hits,
-                             "candidate_selected": key in selected})
+                             "candidate_selected": candidate_selected})
     platform_metrics = {}
     for platform in ("twitter", "telegram", "instagram", "all"):
         selected = [r for r in pair_results if platform == "all" or r["platform"] == platform]
@@ -166,7 +172,7 @@ def score(cases: list[dict], predictions: list[dict], labels: dict) -> dict:
         annotated = [r for r in pair_results if r["case_id"] == case["case_id"]]
         if len(annotated) == len(required):
             user_results.append({"platform": case["platform"], "truth": any(r["truth"] for r in annotated),
-                                 "prediction": predicted[case["case_id"]]["contradiction"]["has_contradiction"]})
+                                 "prediction": bool(predicted[case["case_id"]]["contradiction"]["has_contradiction"])})
     user_metrics = {
         platform: binary_metrics([r["truth"] for r in user_results if platform == "all" or r["platform"] == platform],
                                  [r["prediction"] for r in user_results if platform == "all" or r["platform"] == platform])
@@ -187,7 +193,8 @@ def score(cases: list[dict], predictions: list[dict], labels: dict) -> dict:
             "uncertain_pairs": sum(human.get(r["pair_id"]) == "uncertain" for r in rows),
             "pair_metrics": platform_metrics, "user_metrics": user_metrics,
             "proposed_accuracy_85_checks": targets,
-            "gold_contradictions_not_selected": sum(r["truth"] and not r["candidate_selected"] for r in pair_results),
+            "gold_contradictions_not_selected": sum(r["truth"] and r["candidate_selected"] is False for r in pair_results),
+            "gold_contradictions_selection_unknown": sum(r["truth"] and r["candidate_selected"] is None for r in pair_results),
             "limitations": ["Small recent-user pilot; not a representative random population sample.",
                             "Four-post windows only; no claim about a person's entire history.",
                             "Wilson intervals assume independent observations; pairs share users.",

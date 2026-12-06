@@ -119,12 +119,15 @@ DATA_SPLIT = {
 }
 
 FEATURE_CONFIG = {
-    "tfidf_max_features": 5000,
-    "tfidf_ngram_range": (1, 2),
-    "min_pair_similarity": 0.12,
-    "max_pair_similarity": 0.95,
-    "max_pairs_per_user": 80,
+    "lexical_similarity_range": (0.12, 0.95),
+    "semantic_similarity_range": (0.12, 1.0),
     "min_text_length": 8,
+}
+
+GEMMA_CONFIG = {
+    "url": _env("GEMMA_API_URL"),
+    "model": _env("GEMMA_MODEL", "google/gemma-4-26B-A4B-it"),
+    "api_key": _env("GEMMA_API_KEY"),
 }
 
 API_CONFIG = {

@@ -3,7 +3,7 @@ from functools import lru_cache
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from config import API_CONFIG
+from config import API_CONFIG, GEMMA_CONFIG
 from src.api.schemas import (
     AnalysisResponse,
     AnalyzeRequest,
@@ -17,6 +17,7 @@ from src.data.errors import DataSourceError
 from src.data.schema import Post
 from src.detection.engine import ContradictionEngine
 from src.detection.schema import UserAnalysis
+from src.features.gemma import GemmaSimilarity
 from src.models.predictor import ContradictionPredictor
 
 DEMO_USERS = ["tw_nima", "tg_maryam", "ig_kamran"]
@@ -30,7 +31,8 @@ app = FastAPI(
 
 @lru_cache(maxsize=1)
 def get_engine() -> ContradictionEngine:
-    return ContradictionEngine()
+    similarity = GemmaSimilarity(**GEMMA_CONFIG) if GEMMA_CONFIG["url"] else None
+    return ContradictionEngine(similarity=similarity)
 
 
 @app.on_event("startup")

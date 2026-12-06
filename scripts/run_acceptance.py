@@ -57,17 +57,17 @@ def check_rows(payload: dict, endpoint: str, cases: list[dict], frozen: bool) ->
         raw_posts = case["review_posts" if frozen else "source_posts"]
         posts = [Post.from_dict(p) for p in raw_posts]
         pairs = CandidateBuilder().build(posts)
-        expected_status = "completed" if pairs else "insufficient_data"
-        if (row["post_count"], row["pair_count"], row["analysis_status"]) != (
-            len(posts), len(pairs), expected_status,
-        ):
+        analyzed = row["pair_count"] > 0
+        expected_status = "completed" if analyzed else "insufficient_data"
+        if (row["post_count"] != len(posts) or row["analysis_status"] != expected_status
+                or row["pair_count"] > len(pairs)):
             errors.append(f'{case["case_id"]}:source_counts_or_status')
         if "score" in row:
-            if not pairs and row["score"] is not None:
+            if not analyzed and row["score"] is not None:
                 errors.append(f'{case["case_id"]}:missing_data_score')
-            if pairs and row["score"] is None:
+            if analyzed and row["score"] is None:
                 errors.append(f'{case["case_id"]}:completed_score_missing')
-        if "has_contradiction" in row and not pairs and row["has_contradiction"] is not None:
+        if "has_contradiction" in row and not analyzed and row["has_contradiction"] is not None:
             errors.append(f'{case["case_id"]}:missing_data_decision')
         allowed = {(str(p.post_id), p.text, p.platform, p.timestamp) for p in posts}
         for hit in row.get("contradictory_posts", []):

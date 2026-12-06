@@ -53,6 +53,35 @@ class AcceptanceEvaluationTests(TestCase):
         self.assertEqual(result["user_metrics"]["all"]["fn"], 1)
         self.assertEqual(result["gold_contradictions_not_selected"], 1)
 
+    def test_zero_allowed_pairs_is_a_valid_analysis_receipt(self):
+        case = self.cases[0]
+        self.labels["labels"][0]["label"] = "contradiction"
+        decision = {"user_id": "u", "analysis_status": "insufficient_data", "post_count": 2,
+                    "pair_count": 0, "has_contradiction": None, "score": None}
+        self.predictions[0]["results"]["contradiction"] = decision
+        self.predictions[0]["results"]["contradictory-posts"]["analysis_status"] = "insufficient_data"
+
+        self.assertEqual(check_rows({"results": [decision]}, "contradiction", [case], frozen=True), [])
+        result = score(self.cases, self.predictions, self.labels)
+        self.assertEqual(result["pair_metrics"]["all"]["fn"], 1)
+        self.assertEqual(result["gold_contradictions_not_selected"], 1)
+
+    def test_partial_pair_count_does_not_identify_which_pairs_gemma_selected(self):
+        case = self.cases[0]
+        case["review_posts"].append({
+            "post_id": "c", "text": "سومین متن برای بررسی", "platform": case["platform"], "user_id": "u",
+        })
+        self.labels["cases_sha256"] = fingerprint(self.cases)
+        self.labels["labels"] = [
+            {"pair_id": row["pair_id"], "label": "contradiction" if row["pair_id"] == "twitter-01-p01" else "not_contradiction"}
+            for row in review_pairs(self.cases)
+        ]
+        for result in self.predictions[0]["results"].values():
+            result.update(post_count=3, pair_count=1)
+        result = score(self.cases, self.predictions, self.labels)
+        self.assertEqual(result["gold_contradictions_not_selected"], 0)
+        self.assertEqual(result["gold_contradictions_selection_unknown"], 1)
+
     def test_empty_endpoint_results_cannot_silently_pass_user_coverage(self):
         errors = check_rows({"results": []}, "contradiction", self.cases[:1], frozen=True)
         self.assertIn("requested_user_order_or_coverage", errors)

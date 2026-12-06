@@ -8,6 +8,7 @@ from src.data.loader import filter_posts, load_posts_json
 from src.data.schema import Pair, Post
 from src.detection.schema import AnalysisStatus, UserAnalysis
 from src.features.candidates import CandidateBuilder
+from src.features.gemma import GemmaSimilarity
 from src.models.predictor import ContradictionPredictor
 
 
@@ -43,9 +44,14 @@ def _serialize_hit(pred: dict) -> dict:
 
 
 class ContradictionEngine:
-    def __init__(self, predictor: Optional[ContradictionPredictor] = None):
+    def __init__(
+        self,
+        predictor: Optional[ContradictionPredictor] = None,
+        *,
+        similarity: Optional[GemmaSimilarity] = None,
+    ):
         self.predictor = predictor
-        self.candidates = CandidateBuilder()
+        self.candidates = CandidateBuilder(similarity=similarity)
 
     def resolve_posts(
         self,
