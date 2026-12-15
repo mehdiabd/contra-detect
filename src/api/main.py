@@ -10,11 +10,13 @@ from src.api.schemas import (
     ContradictionResult,
     ContradictoryPostsResult,
     ErrorResponse,
+    NLIPredictionRequest,
+    NLIPredictionResponse,
     ScoreResult,
 )
 from src.data import elastic
 from src.data.errors import DataSourceError
-from src.data.schema import Post
+from src.data.schema import Pair, Post
 from src.detection.engine import ContradictionEngine
 from src.detection.schema import UserAnalysis
 from src.features.gemma import GemmaSimilarity
@@ -122,6 +124,17 @@ def demo():
         ],
         "contradiction_score": [{"user_id": row["user_id"], "score": row["score"]} for row in results],
     }
+
+
+@app.post("/api/v1/nli/predict", response_model=NLIPredictionResponse)
+def predict_nli(req: NLIPredictionRequest):
+    predictor = get_engine().predictor
+    if predictor is None:
+        raise HTTPException(503, detail="Model is not loaded")
+
+    pairs = [Pair(text_a=pair.premise, text_b=pair.hypothesis) for pair in req.pairs]
+    predictions = predictor.predict_pairs(pairs)
+    return {"labels": [prediction["label"] for prediction in predictions]}
 
 
 @app.post(

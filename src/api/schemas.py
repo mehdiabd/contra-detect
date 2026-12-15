@@ -1,10 +1,27 @@
 from datetime import date
-from typing import Generic, Literal, Optional, TypeVar
+from typing import Annotated, Generic, Literal, Optional, TypeVar
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from src.data.schema import normalize_platform
 from src.detection.schema import AnalysisStatus
+
+
+NLIText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+NLILabel = Literal["entailment", "contradiction", "neutral"]
+
+
+class NLIPair(BaseModel):
+    premise: NLIText
+    hypothesis: NLIText
+
+
+class NLIPredictionRequest(BaseModel):
+    pairs: list[NLIPair] = Field(min_length=1, max_length=32)
+
+
+class NLIPredictionResponse(BaseModel):
+    labels: list[NLILabel]
 
 
 class PostIn(BaseModel):
